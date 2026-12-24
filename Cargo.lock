@@ -112,6 +112,8 @@ dependencies = [
  "memchr",
  "pin-project-lite",
  "tokio",
+ "zstd",
+ "zstd-safe",
 ]
 
 [[package]]
@@ -1806,7 +1808,7 @@ dependencies = [
 [[package]]
 name = "rotel"
 version = "0.2.7"
-source = "git+https://github.com/streamfold/rotel?rev=v0.2.7#69ee58e801c4f68b4c0c11395f130fe8267dd14c"
+source = "git+https://github.com/Informed/rotel.git?rev=db8c622151ea403d6bb34cba34405bff0314ca75#db8c622151ea403d6bb34cba34405bff0314ca75"
 dependencies = [
  "base64",
  "bstr",
@@ -1865,6 +1867,7 @@ dependencies = [
  "url",
  "utilities",
  "wildcard",
+ "zstd",
 ]
 
 [[package]]
@@ -2409,6 +2412,7 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
+ "zstd",
 ]
 
 [[package]]
@@ -2662,7 +2666,7 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 [[package]]
 name = "utilities"
 version = "0.0.1"
-source = "git+https://github.com/streamfold/rotel?rev=v0.2.7#69ee58e801c4f68b4c0c11395f130fe8267dd14c"
+source = "git+https://github.com/Informed/rotel.git?rev=db8c622151ea403d6bb34cba34405bff0314ca75#db8c622151ea403d6bb34cba34405bff0314ca75"
 dependencies = [
  "chrono",
  "opentelemetry-proto",
@@ -3098,4 +3102,32 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.100",
+]
+
+[[package]]
+name = "zstd"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b04655dc7bf4abd8ebe23dac6bef20fceea52a29ad19e37a4101b3951d7e8b45"
+dependencies = [
+ "zstd-safe",
+]
+
+[[package]]
+name = "zstd-safe"
+version = "7.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df2575690b2a3eccad509fe7898cdde32a5afca06a06449ff4dcfb318c7b7281"
+dependencies = [
+ "zstd-sys",
+]
+
+[[package]]
+name = "zstd-sys"
+version = "2.2.1+zstd.1.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2942abde77c8e89708627091e1001f664c8f50e4979ca99d0d30a4ee5f40127"
+dependencies = [
+ "cc",
+ "pkg-config",
 ]
