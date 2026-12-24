@@ -679,6 +679,28 @@ mod test {
 
         tf
     }
+
+    #[test]
+    fn test_otlp_zstd_compression_arg() {
+        let args = Arguments::try_parse_from([
+            "rotel-lambda-extension",
+            "--otlp-exporter-compression",
+            "zstd",
+            "--otlp-exporter-traces-compression",
+            "zstd",
+        ])
+        .unwrap();
+        assert_eq!(
+            args.agent_args.otlp_exporter.base.compression,
+            rotel::exporters::otlp::CompressionEncoding::Zstd
+        );
+        assert_eq!(
+            args.agent_args
+                .otlp_exporter
+                .otlp_exporter_traces_compression,
+            Some(rotel::exporters::otlp::CompressionEncoding::Zstd)
+        );
+    }
 }
 
 #[derive(Clone)]
