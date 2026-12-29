@@ -1808,7 +1808,7 @@ dependencies = [
 [[package]]
 name = "rotel"
 version = "0.2.7"
-source = "git+https://github.com/Informed/rotel.git?rev=db8c622151ea403d6bb34cba34405bff0314ca75#db8c622151ea403d6bb34cba34405bff0314ca75"
+source = "git+https://github.com/Informed/rotel.git?rev=4e3770f8bdc6cd4c99905a5740735ad54071e62b#4e3770f8bdc6cd4c99905a5740735ad54071e62b"
 dependencies = [
  "base64",
  "bstr",
@@ -2666,7 +2666,7 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 [[package]]
 name = "utilities"
 version = "0.0.1"
-source = "git+https://github.com/Informed/rotel.git?rev=db8c622151ea403d6bb34cba34405bff0314ca75#db8c622151ea403d6bb34cba34405bff0314ca75"
+source = "git+https://github.com/Informed/rotel.git?rev=4e3770f8bdc6cd4c99905a5740735ad54071e62b#4e3770f8bdc6cd4c99905a5740735ad54071e62b"
 dependencies = [
  "chrono",
  "opentelemetry-proto",

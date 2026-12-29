@@ -26,7 +26,7 @@ rustls = "0.23.20"
 tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
 tracing-appender = "0.2.3"
 tower = { version = "0.5.2", features = ["retry", "timeout"] }
-rotel = { git = "https://github.com/Informed/rotel.git", rev = "db8c622151ea403d6bb34cba34405bff0314ca75", default-features = false }
+rotel = { git = "https://github.com/Informed/rotel.git", rev = "4e3770f8bdc6cd4c99905a5740735ad54071e62b", default-features = false }
 opentelemetry-proto = "0.32.0"
 chrono = "0.4.40"
 opentelemetry-semantic-conventions = { version = "0.32.1", features = ["semconv_experimental"] }

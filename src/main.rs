@@ -287,20 +287,9 @@ async fn run_extension(
         // We control flushing manually, so set this to zero to disable the batch timer
         agent_args.batch.batch_timeout = Duration::ZERO;
 
-        // Catch the default no config mode and default to the blackhole exporter
-        // instead of failing to start
-        if agent_args.exporter.is_none() && agent_args.exporters.is_none() {
-            if agent_args.otlp_exporter.base.endpoint.is_none()
-                && agent_args.otlp_exporter.base.traces_endpoint.is_none()
-                && agent_args.otlp_exporter.base.metrics_endpoint.is_none()
-                && agent_args.otlp_exporter.base.logs_endpoint.is_none()
-            {
-                // todo: We should be able to startup with no config and not fail, identify best
-                // default mode.
-                info!("Automatically selecting blackhole exporter due to missing endpoint configs");
-                agent_args.exporter = Some(Exporter::Blackhole);
-            }
-        }
+        // Catch the default no config mode and select firehose or blackhole exporter
+        // instead of failing to start.
+        resolve_default_exporter(&mut agent_args);
 
         let agent = Agent::new(agent_args, port_map, SENDING_QUEUE_SIZE, env.clone())
             .with_logs_rx(logs_rx, flush_logs_sub)
@@ -575,6 +564,32 @@ async fn force_flush(
     default_flush.reset();
 }
 
+fn resolve_default_exporter(agent_args: &mut AgentRun) {
+    if agent_args.exporter.is_none() && agent_args.exporters.is_none() {
+        if agent_args
+            .firehose_exporter
+            .stream_name
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|s| !s.is_empty())
+        {
+            info!(
+                "Automatically selecting firehose exporter because ROTEL_FIREHOSE_EXPORTER_STREAM_NAME is set"
+            );
+            agent_args.exporter = Some(Exporter::Firehose);
+        } else if agent_args.otlp_exporter.base.endpoint.is_none()
+            && agent_args.otlp_exporter.base.traces_endpoint.is_none()
+            && agent_args.otlp_exporter.base.metrics_endpoint.is_none()
+            && agent_args.otlp_exporter.base.logs_endpoint.is_none()
+        {
+            // todo: We should be able to startup with no config and not fail, identify best
+            // default mode.
+            info!("Automatically selecting blackhole exporter due to missing endpoint configs");
+            agent_args.exporter = Some(Exporter::Blackhole);
+        }
+    }
+}
+
 fn handle_next_response(evt: NextEvent) -> bool {
     match evt {
         NextEvent::Invoke(invoke) => debug!("Received an invoke request: {:?}", invoke),
@@ -700,6 +715,100 @@ mod test {
                 .otlp_exporter_traces_compression,
             Some(rotel::exporters::otlp::CompressionEncoding::Zstd)
         );
+    }
+
+    #[test]
+    fn test_firehose_exporter_arg_not_overridden_by_blackhole() {
+        let mut args = Arguments::try_parse_from([
+            "rotel-lambda-extension",
+            "--exporter",
+            "firehose",
+            "--firehose-exporter-stream-name",
+            "informed-otel-stream",
+            "--firehose-exporter-region",
+            "us-west-2",
+            "--firehose-exporter-compression",
+            "zstd",
+        ])
+        .unwrap();
+        resolve_default_exporter(&mut args.agent_args);
+        assert_eq!(args.agent_args.exporter, Some(Exporter::Firehose));
+        assert_eq!(
+            args.agent_args.firehose_exporter.stream_name.as_deref(),
+            Some("informed-otel-stream")
+        );
+        assert_eq!(
+            args.agent_args.firehose_exporter.compression,
+            rotel::exporters::otlp::CompressionEncoding::Zstd
+        );
+    }
+
+    #[test]
+    fn test_firehose_stream_name_auto_selects_firehose_exporter() {
+        let mut args = Arguments::try_parse_from([
+            "rotel-lambda-extension",
+            "--firehose-exporter-stream-name",
+            "auto-selected-stream",
+        ])
+        .unwrap();
+        assert_eq!(args.agent_args.exporter, None);
+        resolve_default_exporter(&mut args.agent_args);
+        assert_eq!(args.agent_args.exporter, Some(Exporter::Firehose));
+    }
+
+    #[test]
+    fn test_no_config_falls_back_to_blackhole() {
+        let mut args = Arguments::try_parse_from(["rotel-lambda-extension"]).unwrap();
+        // Clear any ambient env-populated endpoint/stream values so the test is deterministic.
+        args.agent_args.exporter = None;
+        args.agent_args.exporters = None;
+        args.agent_args.firehose_exporter.stream_name = None;
+        args.agent_args.otlp_exporter.base.endpoint = None;
+        args.agent_args.otlp_exporter.base.traces_endpoint = None;
+        args.agent_args.otlp_exporter.base.metrics_endpoint = None;
+        args.agent_args.otlp_exporter.base.logs_endpoint = None;
+
+        resolve_default_exporter(&mut args.agent_args);
+        assert_eq!(args.agent_args.exporter, Some(Exporter::Blackhole));
+    }
+
+    #[tokio::test]
+    async fn test_aws_creds_provider_reads_lambda_env_without_aws_iam_feature() {
+        let prev_key = std::env::var("AWS_ACCESS_KEY_ID").ok();
+        let prev_secret = std::env::var("AWS_SECRET_ACCESS_KEY").ok();
+        let prev_token = std::env::var("AWS_SESSION_TOKEN").ok();
+
+        unsafe {
+            std::env::set_var("AWS_ACCESS_KEY_ID", "AKIATESTLAMBDAKEY");
+            std::env::set_var("AWS_SECRET_ACCESS_KEY", "test-lambda-secret");
+            std::env::set_var("AWS_SESSION_TOKEN", "test-lambda-session-token");
+        }
+
+        let provider = rotel::aws_api::creds::AwsCredsProvider::new()
+            .await
+            .expect("AwsCredsProvider::new should succeed with default-features = false");
+        let creds = provider.get_creds().await.unwrap();
+        assert_eq!(creds.access_key_id(), "AKIATESTLAMBDAKEY");
+        assert_eq!(creds.secret_access_key(), "test-lambda-secret");
+        assert_eq!(
+            creds.session_token().as_deref(),
+            Some("test-lambda-session-token")
+        );
+
+        unsafe {
+            match prev_key {
+                Some(v) => std::env::set_var("AWS_ACCESS_KEY_ID", v),
+                None => std::env::remove_var("AWS_ACCESS_KEY_ID"),
+            }
+            match prev_secret {
+                Some(v) => std::env::set_var("AWS_SECRET_ACCESS_KEY", v),
+                None => std::env::remove_var("AWS_SECRET_ACCESS_KEY"),
+            }
+            match prev_token {
+                Some(v) => std::env::set_var("AWS_SESSION_TOKEN", v),
+                None => std::env::remove_var("AWS_SESSION_TOKEN"),
+            }
+        }
     }
 }
 
